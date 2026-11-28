@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Nightlight (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Nightlight (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
