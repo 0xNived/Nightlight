@@ -15,7 +15,7 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
 
         AppWindow.SetIcon("Assets/AppIcon.ico");
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(680, 760));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(540, 760));
         AppWindow.Closing += AppWindow_Closing;
         RootFrame.Navigate(typeof(MainPage));
     }
