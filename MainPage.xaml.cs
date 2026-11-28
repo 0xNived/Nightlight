@@ -60,7 +60,6 @@ public sealed partial class MainPage : Page
                         OverlayManager.Current.DisableDisplay(display.Id);
                     }
 
-                    UpdateMainWindowLayer();
                     ClearStatus();
                     return true;
                 },

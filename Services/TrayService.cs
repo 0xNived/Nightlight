@@ -64,7 +64,6 @@ internal sealed class TrayService : IDisposable
             offItem.Click += (_, _) => Enqueue(() =>
             {
                 OverlayManager.Current.DisableDisplay(display.Id);
-                SyncMainWindowLayer();
             });
             displayMenu.DropDownItems.Add(offItem);
             displayMenu.DropDownItems.Add(new ToolStripSeparator());
@@ -79,7 +78,6 @@ internal sealed class TrayService : IDisposable
                 {
                     OverlayManager.Current.EnableDisplay(display, level);
                     SettingsService.SaveDimLevel($"display:{display.Name}", level);
-                    SyncMainWindowLayer();
                 });
                 displayMenu.DropDownItems.Add(levelItem);
             }
@@ -95,11 +93,6 @@ internal sealed class TrayService : IDisposable
         _menu.Items.Add(displaysMenu);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Exit", null, (_, _) => Enqueue(_exitApp));
-    }
-
-    private void SyncMainWindowLayer()
-    {
-        WindowLayer.SetTopmost(App.MainWindowHandle, OverlayManager.Current.HasDisplayOverlays);
     }
 
     private void Enqueue(Action action)

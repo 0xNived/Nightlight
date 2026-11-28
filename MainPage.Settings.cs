@@ -118,11 +118,6 @@ public sealed partial class MainPage
         }
     }
 
-    private void UpdateMainWindowLayer()
-    {
-        WindowLayer.SetTopmost(App.MainWindowHandle, OverlayManager.Current.HasDisplayOverlays);
-    }
-
     private async void GitHubLink_Click(object sender, RoutedEventArgs e)
     {
         await Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/0xNived/Nightlight"));
