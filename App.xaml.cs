@@ -1,3 +1,4 @@
+using Microsoft.Windows.AppLifecycle;
 using Microsoft.UI.Xaml;
 using Nightlight.Services;
 
@@ -7,18 +8,26 @@ public partial class App : Application
 {
     private MainWindow? _window;
     private TrayService? _trayService;
-
-    public static nint MainWindowHandle { get; private set; }
+    private AppInstance? _mainInstance;
 
     public App()
     {
         InitializeComponent();
     }
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        AppInstance currentInstance = AppInstance.GetCurrent();
+        _mainInstance = AppInstance.FindOrRegisterForKey("Nightlight.Main");
+        if (!_mainInstance.IsCurrent)
+        {
+            await _mainInstance.RedirectActivationToAsync(currentInstance.GetActivatedEventArgs());
+            Exit();
+            return;
+        }
+
+        _mainInstance.Activated += MainInstance_Activated;
         _window = new MainWindow();
-        MainWindowHandle = WinRT.Interop.WindowNative.GetWindowHandle(_window);
         _trayService = new TrayService(
             _window.DispatcherQueue,
             _window.ShowFromTray,
@@ -30,5 +39,10 @@ public partial class App : Application
             OverlayManager.Current.DisableAll();
         };
         _window.Activate();
+    }
+
+    private void MainInstance_Activated(object? sender, AppActivationArguments args)
+    {
+        _window?.DispatcherQueue.TryEnqueue(() => _window.ShowFromTray());
     }
 }
