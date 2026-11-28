@@ -61,7 +61,7 @@ public sealed partial class MainPage : Page
                     }
 
                     UpdateMainWindowLayer();
-                    UpdateStatus();
+                    ClearStatus();
                     return true;
                 },
                 level =>
@@ -94,7 +94,7 @@ public sealed partial class MainPage : Page
     internal void RefreshDisplays()
     {
         LoadDisplays();
-        UpdateStatus();
+        ClearStatus();
     }
 
     private void RenderWindowList(IReadOnlyDictionary<nint, double>? activeLevels = null)
@@ -156,7 +156,7 @@ public sealed partial class MainPage : Page
         }
 
         UpdateWindowTimer();
-        UpdateStatus();
+        ClearStatus();
         if (IsActiveOnlyFilter())
         {
             DispatcherQueue.TryEnqueue(() => RenderWindowList());
@@ -168,7 +168,7 @@ public sealed partial class MainPage : Page
     private void RefreshWindowsButton_Click(object sender, RoutedEventArgs e)
     {
         LoadWindows();
-        UpdateStatus();
+        ClearStatus();
     }
 
     private void ResetWindowsButton_Click(object sender, RoutedEventArgs e)
@@ -181,7 +181,7 @@ public sealed partial class MainPage : Page
         OverlayManager.Current.DisableAllWindows();
         RenderWindowList();
         UpdateWindowTimer();
-        UpdateStatus();
+        ClearStatus();
         sender.IsOpen = false;
     }
 
@@ -244,18 +244,10 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void UpdateStatus()
+    private void ClearStatus()
     {
-        string status = (OverlayManager.Current.HasDisplayOverlays, OverlayManager.Current.HasWindowOverlays) switch
-        {
-            (true, true) => "Dimming selected displays and app windows.",
-            (true, false) => "Dimming selected displays.",
-            (false, true) => "Dimming selected app windows.",
-            _ => string.Empty
-        };
-
-        StatusText.Text = status;
-        StatusBar.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
+        StatusText.Text = string.Empty;
+        StatusBar.Visibility = Visibility.Collapsed;
     }
 
     private void ShowStatus(string message)
