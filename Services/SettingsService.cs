@@ -1,72 +1,57 @@
-using Windows.Storage;
+using System.Globalization;
+using Microsoft.Win32;
 
 namespace Nightlight.Services;
 
 internal static class SettingsService
 {
+    private const string SettingsPath = @"Software\Nightlight";
+    private const string LevelsPath = @"Software\Nightlight\DimLevels";
     private const string RememberLevelsKey = "RememberLevels";
     private const string ClearLevelsOnExitKey = "ClearLevelsOnExit";
     private const string WarmModeKey = "WarmMode";
     private const string WarmthKey = "Warmth";
-    private const string LevelContainerName = "DimLevels";
-
-    private static ApplicationDataContainer LocalSettings => ApplicationData.Current.LocalSettings;
 
     public static bool RememberLevels
     {
         get => ReadBool(RememberLevelsKey, true);
-        set => LocalSettings.Values[RememberLevelsKey] = value;
+        set => WriteBool(RememberLevelsKey, value);
     }
 
     public static bool ClearLevelsOnExit
     {
         get => ReadBool(ClearLevelsOnExitKey, false);
-        set => LocalSettings.Values[ClearLevelsOnExitKey] = value;
+        set => WriteBool(ClearLevelsOnExitKey, value);
     }
 
     public static bool WarmMode
     {
         get => ReadBool(WarmModeKey, false);
-        set => LocalSettings.Values[WarmModeKey] = value;
+        set => WriteBool(WarmModeKey, value);
     }
 
     public static double Warmth
     {
-        get => ReadDouble(WarmthKey, 55);
-        set => LocalSettings.Values[WarmthKey] = value;
+        get => ReadDouble(SettingsPath, WarmthKey, 55);
+        set => WriteDouble(SettingsPath, WarmthKey, value);
     }
 
     public static double GetDimLevel(string targetKey, double fallback = 35)
     {
-        if (!RememberLevels)
-        {
-            return fallback;
-        }
-
-        ApplicationDataContainer levels = LocalSettings.CreateContainer(
-            LevelContainerName,
-            ApplicationDataCreateDisposition.Always);
-        return levels.Values.TryGetValue(targetKey, out object? value) && value is double level
-            ? level
-            : fallback;
+        return RememberLevels ? ReadDouble(LevelsPath, targetKey, fallback) : fallback;
     }
 
     public static void SaveDimLevel(string targetKey, double level)
     {
-        if (!RememberLevels)
+        if (RememberLevels)
         {
-            return;
+            WriteDouble(LevelsPath, targetKey, level);
         }
-
-        ApplicationDataContainer levels = LocalSettings.CreateContainer(
-            LevelContainerName,
-            ApplicationDataCreateDisposition.Always);
-        levels.Values[targetKey] = level;
     }
 
     public static void ClearSavedLevels()
     {
-        LocalSettings.DeleteContainer(LevelContainerName);
+        Registry.CurrentUser.DeleteSubKeyTree(LevelsPath, throwOnMissingSubKey: false);
     }
 
     public static void HandleExit()
@@ -77,17 +62,30 @@ internal static class SettingsService
         }
     }
 
-    private static bool ReadBool(string key, bool fallback)
+    private static bool ReadBool(string name, bool fallback)
     {
-        return LocalSettings.Values.TryGetValue(key, out object? value) && value is bool result
-            ? result
-            : fallback;
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SettingsPath);
+        return key?.GetValue(name) is int value ? value != 0 : fallback;
     }
 
-    private static double ReadDouble(string key, double fallback)
+    private static void WriteBool(string name, bool value)
     {
-        return LocalSettings.Values.TryGetValue(key, out object? value) && value is double result
-            ? result
-            : fallback;
+        using RegistryKey key = Registry.CurrentUser.CreateSubKey(SettingsPath, writable: true);
+        key.SetValue(name, value ? 1 : 0, RegistryValueKind.DWord);
+    }
+
+    private static double ReadDouble(string path, string name, double fallback)
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path);
+        return key?.GetValue(name) is string value &&
+            double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double result)
+                ? result
+                : fallback;
+    }
+
+    private static void WriteDouble(string path, string name, double value)
+    {
+        using RegistryKey key = Registry.CurrentUser.CreateSubKey(path, writable: true);
+        key.SetValue(name, value.ToString(CultureInfo.InvariantCulture), RegistryValueKind.String);
     }
 }

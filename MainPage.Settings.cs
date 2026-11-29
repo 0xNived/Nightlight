@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Nightlight.Services;
-using Windows.ApplicationModel;
 
 namespace Nightlight;
 
@@ -11,10 +10,10 @@ public sealed partial class MainPage
     {
         try
         {
-            StartupTask startupTask = await StartupTask.GetAsync("NightlightStartup");
+            (bool isEnabled, bool canChange) = await StartupService.GetStateAsync();
             _loadingSettings = true;
-            StartupToggle.IsOn = startupTask.State == StartupTaskState.Enabled;
-            StartupToggle.IsEnabled = startupTask.State != StartupTaskState.DisabledByPolicy;
+            StartupToggle.IsOn = isEnabled;
+            StartupToggle.IsEnabled = canChange;
         }
         catch
         {
@@ -35,20 +34,12 @@ public sealed partial class MainPage
 
         try
         {
-            StartupTask startupTask = await StartupTask.GetAsync("NightlightStartup");
-            if (StartupToggle.IsOn)
+            bool updated = await StartupService.SetEnabledAsync(StartupToggle.IsOn);
+            if (!updated)
             {
-                StartupTaskState state = await startupTask.RequestEnableAsync();
-                if (state != StartupTaskState.Enabled)
-                {
-                    _loadingSettings = true;
-                    StartupToggle.IsOn = false;
-                    ShowStatus("Startup permission was not enabled.");
-                }
-            }
-            else
-            {
-                startupTask.Disable();
+                _loadingSettings = true;
+                StartupToggle.IsOn = false;
+                ShowStatus("Startup permission was not enabled.");
             }
         }
         catch (Exception error)
