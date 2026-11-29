@@ -43,13 +43,11 @@
             x:Name="StartupOverlay"
             Grid.Row="1"
             Canvas.ZIndex="10"
-            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
-            Loaded="StartupOverlay_Loaded">
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
             <Grid.Resources>
                 <Storyboard x:Name="StartupFade" Completed="StartupFade_Completed">
                     <DoubleAnimation
-                        BeginTime="0:0:0.55"
-                        Duration="0:0:0.22"
+                        Duration="0:0:0.14"
                         Storyboard.TargetName="StartupOverlay"
                         Storyboard.TargetProperty="Opacity"
                         To="0">

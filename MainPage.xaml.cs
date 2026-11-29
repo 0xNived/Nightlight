@@ -10,12 +10,15 @@ public sealed partial class MainPage : Page
     private readonly DispatcherTimer _windowTrackingTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly Dictionary<nint, ToggleSwitch> _windowToggles = [];
     private IReadOnlyList<WindowTarget> _allWindows = [];
+    private bool _initialDataLoaded;
     private bool _loadingSettings = true;
+
+    internal event EventHandler? ContentReady;
 
     public MainPage()
     {
         InitializeComponent();
-        DispatcherQueue.TryEnqueue(() => MainSelectorBar.SelectedItem = AppWindowsSelector);
+        MainSelectorBar.SelectedItem = AppWindowsSelector;
         RememberLevelsToggle.IsOn = SettingsService.RememberLevels;
         ClearOnExitToggle.IsOn = SettingsService.ClearLevelsOnExit;
         NeutralModeRadio.IsChecked = !SettingsService.WarmMode;
@@ -26,12 +29,30 @@ public sealed partial class MainPage : Page
         OverlayManager.Current.SetTint(SettingsService.WarmMode, SettingsService.Warmth);
         _loadingSettings = false;
 
-        LoadDisplays();
-        LoadWindows();
-
         _windowTrackingTimer.Tick += WindowTrackingTimer_Tick;
-        DispatcherQueue.TryEnqueue(async () => await LoadStartupStateAsync());
+        Loaded += MainPage_Loaded;
         Unloaded += (_, _) => _windowTrackingTimer.Stop();
+    }
+
+    private async void MainPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_initialDataLoaded)
+        {
+            return;
+        }
+
+        _initialDataLoaded = true;
+        LoadDisplays();
+        _ = LoadStartupStateAsync();
+
+        try
+        {
+            await LoadWindowsAsync();
+        }
+        finally
+        {
+            ContentReady?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void LoadDisplays()
@@ -79,13 +100,13 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void LoadWindows()
+    private async Task LoadWindowsAsync()
     {
         _windowTrackingTimer.Stop();
         OverlayManager.Current.RefreshWindowOverlays();
         IReadOnlyDictionary<nint, double> activeLevels = OverlayManager.Current.GetWindowLevels();
 
-        _allWindows = WindowDiscovery.GetWindows();
+        _allWindows = await Task.Run(WindowDiscovery.GetWindows);
         RenderWindowList(activeLevels);
         UpdateWindowTimer();
     }
@@ -164,9 +185,9 @@ public sealed partial class MainPage : Page
         return applied;
     }
 
-    private void RefreshWindowsButton_Click(object sender, RoutedEventArgs e)
+    private async void RefreshWindowsButton_Click(object sender, RoutedEventArgs e)
     {
-        LoadWindows();
+        await LoadWindowsAsync();
         ClearStatus();
     }
 

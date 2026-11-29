@@ -14,10 +14,18 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
-        AppWindow.SetIcon("Assets/AppIcon.ico");
+        string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        if (File.Exists(iconPath))
+        {
+            AppWindow.SetIcon(iconPath);
+        }
         AppWindow.Resize(new Windows.Graphics.SizeInt32(540, 760));
         AppWindow.Closing += AppWindow_Closing;
         RootFrame.Navigate(typeof(MainPage));
+        if (RootFrame.Content is MainPage page)
+        {
+            page.ContentReady += MainPage_ContentReady;
+        }
     }
 
     public void ShowFromTray()
@@ -48,7 +56,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Hide();
     }
 
-    private void StartupOverlay_Loaded(object sender, RoutedEventArgs e)
+    private void MainPage_ContentReady(object? sender, EventArgs e)
     {
         StartupFade.Begin();
     }
