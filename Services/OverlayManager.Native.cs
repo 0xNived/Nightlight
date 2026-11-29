@@ -125,6 +125,15 @@ internal sealed partial class OverlayManager
 
     private delegate nint WindowProc(nint window, uint message, nint wParam, nint lParam);
 
+    private delegate void WinEventProc(
+        nint hook,
+        uint eventType,
+        nint window,
+        int objectId,
+        int childId,
+        uint eventThread,
+        uint eventTime);
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct WindowClass
     {
@@ -233,6 +242,20 @@ internal sealed partial class OverlayManager
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool UpdateWindow(nint window);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern nint SetWinEventHook(
+        uint eventMin,
+        uint eventMax,
+        nint eventHookModule,
+        WinEventProc callback,
+        uint processId,
+        uint threadId,
+        uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWinEvent(nint hook);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(

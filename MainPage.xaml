@@ -207,6 +207,28 @@
                             </Grid>
                         </Border>
 
+                        <Border Padding="14,12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock FontWeight="SemiBold" Text="Quick panel shortcut" />
+                                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Open quick controls anywhere." />
+                                </StackPanel>
+                                <Button
+                                    x:Name="ShortcutButton"
+                                    Grid.Column="1"
+                                    MinWidth="112"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="Quick panel shortcut"
+                                    Click="ShortcutButton_Click"
+                                    KeyDown="ShortcutButton_KeyDown"
+                                    LostFocus="ShortcutButton_LostFocus" />
+                            </Grid>
+                        </Border>
+
                         <HyperlinkButton
                             Margin="-12,4,0,0"
                             HorizontalAlignment="Left"

@@ -1,11 +1,18 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Input;
+using Nightlight.Models;
 using Nightlight.Services;
+using Windows.System;
+using Windows.UI.Core;
 
 namespace Nightlight;
 
 public sealed partial class MainPage
 {
+    private bool _capturingShortcut;
+
     private async Task LoadStartupStateAsync()
     {
         try
@@ -74,6 +81,109 @@ public sealed partial class MainPage
         {
             SettingsService.ClearLevelsOnExit = ClearOnExitToggle.IsOn;
         }
+    }
+
+    private void ShortcutButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_capturingShortcut)
+        {
+            return;
+        }
+
+        _capturingShortcut = true;
+        ShortcutButton.Content = "Press shortcut";
+        ((App)Application.Current).SuspendQuickPanelHotkey();
+
+        ShortcutButton.Focus(FocusState.Programmatic);
+    }
+
+    private void ShortcutButton_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (!_capturingShortcut)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (e.Key == VirtualKey.Escape)
+        {
+            CancelShortcutCapture();
+            return;
+        }
+
+        if (e.Key is VirtualKey.Control or VirtualKey.Menu or VirtualKey.Shift)
+        {
+            return;
+        }
+
+        HotkeyModifiers modifiers = CurrentModifiers();
+        if (modifiers == HotkeyModifiers.None || !HotkeyGesture.IsSupportedKey(e.Key))
+        {
+            ShowStatus("Use Ctrl, Alt or Shift with a letter, number or F-key.");
+            return;
+        }
+
+        HotkeyGesture previous = SettingsService.QuickPanelHotkey;
+        var gesture = new HotkeyGesture(modifiers, e.Key);
+        bool configured = ((App)Application.Current).RegisterQuickPanelHotkey(gesture);
+        if (!configured)
+        {
+            ((App)Application.Current).RegisterQuickPanelHotkey(previous);
+            ShowStatus("That shortcut is already used by another app.");
+            CancelShortcutCapture(restoreRegistration: false);
+            return;
+        }
+
+        SettingsService.QuickPanelHotkey = gesture;
+        _capturingShortcut = false;
+        ShortcutButton.Content = gesture.DisplayText;
+        ClearStatus();
+    }
+
+    private void ShortcutButton_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_capturingShortcut)
+        {
+            CancelShortcutCapture();
+        }
+    }
+
+    private void CancelShortcutCapture(bool restoreRegistration = true)
+    {
+        _capturingShortcut = false;
+        HotkeyGesture gesture = SettingsService.QuickPanelHotkey;
+        ShortcutButton.Content = gesture.DisplayText;
+        if (restoreRegistration)
+        {
+            ((App)Application.Current).RegisterQuickPanelHotkey(gesture);
+        }
+    }
+
+    private static HotkeyModifiers CurrentModifiers()
+    {
+        HotkeyModifiers modifiers = HotkeyModifiers.None;
+        if (IsKeyDown(VirtualKey.Control))
+        {
+            modifiers |= HotkeyModifiers.Control;
+        }
+
+        if (IsKeyDown(VirtualKey.Menu))
+        {
+            modifiers |= HotkeyModifiers.Alt;
+        }
+
+        if (IsKeyDown(VirtualKey.Shift))
+        {
+            modifiers |= HotkeyModifiers.Shift;
+        }
+
+        return modifiers;
+    }
+
+    private static bool IsKeyDown(VirtualKey key)
+    {
+        CoreVirtualKeyStates state = InputKeyboardSource.GetKeyStateForCurrentThread(key);
+        return state.HasFlag(CoreVirtualKeyStates.Down);
     }
 
     private void DimmingModeRadio_Checked(object sender, RoutedEventArgs e)

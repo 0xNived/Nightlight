@@ -7,7 +7,6 @@ namespace Nightlight;
 
 public sealed partial class MainPage : Page
 {
-    private readonly DispatcherTimer _windowTrackingTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly Dictionary<nint, ToggleSwitch> _windowToggles = [];
     private IReadOnlyList<WindowTarget> _allWindows = [];
     private bool _initialDataLoaded;
@@ -21,6 +20,7 @@ public sealed partial class MainPage : Page
         MainSelectorBar.SelectedItem = AppWindowsSelector;
         RememberLevelsToggle.IsOn = SettingsService.RememberLevels;
         ClearOnExitToggle.IsOn = SettingsService.ClearLevelsOnExit;
+        ShortcutButton.Content = SettingsService.QuickPanelHotkey.DisplayText;
         NeutralModeRadio.IsChecked = !SettingsService.WarmMode;
         WarmModeRadio.IsChecked = SettingsService.WarmMode;
         WarmthSlider.Value = SettingsService.Warmth;
@@ -29,9 +29,9 @@ public sealed partial class MainPage : Page
         OverlayManager.Current.SetTint(SettingsService.WarmMode, SettingsService.Warmth);
         _loadingSettings = false;
 
-        _windowTrackingTimer.Tick += WindowTrackingTimer_Tick;
+        OverlayManager.Current.WindowOverlayClosed += WindowOverlayClosed;
         Loaded += MainPage_Loaded;
-        Unloaded += (_, _) => _windowTrackingTimer.Stop();
+        Unloaded += (_, _) => OverlayManager.Current.WindowOverlayClosed -= WindowOverlayClosed;
     }
 
     private async void MainPage_Loaded(object sender, RoutedEventArgs e)
@@ -102,13 +102,11 @@ public sealed partial class MainPage : Page
 
     private async Task LoadWindowsAsync()
     {
-        _windowTrackingTimer.Stop();
         OverlayManager.Current.RefreshWindowOverlays();
         IReadOnlyDictionary<nint, double> activeLevels = OverlayManager.Current.GetWindowLevels();
 
         _allWindows = await Task.Run(WindowDiscovery.GetWindows);
         RenderWindowList(activeLevels);
-        UpdateWindowTimer();
     }
 
     internal void RefreshDisplays()
@@ -175,7 +173,6 @@ public sealed partial class MainPage : Page
             OverlayManager.Current.DisableWindow(windowHandle);
         }
 
-        UpdateWindowTimer();
         ClearStatus();
         if (IsActiveOnlyFilter())
         {
@@ -200,7 +197,6 @@ public sealed partial class MainPage : Page
     {
         OverlayManager.Current.DisableAllWindows();
         RenderWindowList();
-        UpdateWindowTimer();
         ClearStatus();
         sender.IsOpen = false;
     }
@@ -238,30 +234,21 @@ public sealed partial class MainPage : Page
         return (WindowFilterSelector.SelectedItem as ComboBoxItem)?.Tag as string == "active";
     }
 
-    private void WindowTrackingTimer_Tick(object? sender, object e)
+    private void WindowOverlayClosed(nint windowHandle)
     {
-        foreach (nint closedWindow in OverlayManager.Current.RefreshWindowOverlays())
+        DispatcherQueue.TryEnqueue(() =>
         {
-            if (_windowToggles.TryGetValue(closedWindow, out ToggleSwitch? toggle))
+            if (_windowToggles.TryGetValue(windowHandle, out ToggleSwitch? toggle))
             {
                 toggle.IsOn = false;
                 toggle.IsEnabled = false;
             }
-        }
 
-        UpdateWindowTimer();
-    }
-
-    private void UpdateWindowTimer()
-    {
-        if (OverlayManager.Current.HasWindowOverlays)
-        {
-            _windowTrackingTimer.Start();
-        }
-        else
-        {
-            _windowTrackingTimer.Stop();
-        }
+            if (IsActiveOnlyFilter())
+            {
+                RenderWindowList();
+            }
+        });
     }
 
     private void ClearStatus()

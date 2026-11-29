@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="Nightlight.QuickPanelWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nightlight quick controls">
+
+    <Border
+        x:Name="RootBorder"
+        Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="14"
+        KeyDown="RootGrid_KeyDown">
+        <Grid RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Margin="14,12,12,0">
+                <Grid
+                    x:Name="DragRegion"
+                    Margin="0,0,36,0"
+                    Background="Transparent"
+                    ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image
+                        Width="20"
+                        Height="20"
+                        VerticalAlignment="Center"
+                        Source="Assets/NightlightIcon.png" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        FontWeight="SemiBold"
+                        Text="Nightlight" />
+                </Grid>
+                <Button
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    HorizontalAlignment="Right"
+                    AutomationProperties.Name="Close quick panel"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="CloseButton_Click">
+                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                </Button>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="10,0,10,0" ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <SelectorBar
+                    x:Name="PanelSelector"
+                    SelectionChanged="PanelSelector_SelectionChanged">
+                    <SelectorBarItem x:Name="DisplaysSelector" Text="Displays" />
+                    <SelectorBarItem x:Name="AppsSelector" Text="Apps" />
+                </SelectorBar>
+                <Button
+                    x:Name="RefreshButton"
+                    Grid.Column="1"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Refresh quick controls"
+                    Click="RefreshButton_Click"
+                    ToolTipService.ToolTip="Refresh">
+                    <FontIcon FontSize="13" Glyph="&#xE72C;" />
+                </Button>
+            </Grid>
+
+            <Grid Grid.Row="2" Margin="14,0,14,0">
+                <ScrollViewer
+                    x:Name="DisplaysPanel"
+                    AutomationProperties.AutomationId="QuickDisplaysScroll"
+                    AutomationProperties.Name="Display controls"
+                    VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="DisplayList" Padding="0,0,8,0" Spacing="8" />
+                </ScrollViewer>
+                <ScrollViewer
+                    x:Name="AppsPanel"
+                    AutomationProperties.AutomationId="QuickAppsScroll"
+                    AutomationProperties.Name="App controls"
+                    Visibility="Collapsed"
+                    VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="AppList" Padding="0,0,8,0" Spacing="8" />
+                </ScrollViewer>
+            </Grid>
+
+            <Grid Grid.Row="3" Margin="14,0,14,14" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button
+                    x:Name="TurnOffButton"
+                    HorizontalAlignment="Stretch"
+                    Click="TurnOffButton_Click"
+                    Content="Turn displays off" />
+                <Button
+                    x:Name="OpenButton"
+                    Grid.Column="1"
+                    Click="OpenButton_Click"
+                    Content="Open app" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

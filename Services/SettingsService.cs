@@ -1,5 +1,8 @@
 using System.Globalization;
 using Microsoft.Win32;
+using Nightlight.Models;
+using Windows.Graphics;
+using Windows.System;
 
 namespace Nightlight.Services;
 
@@ -11,6 +14,10 @@ internal static class SettingsService
     private const string ClearLevelsOnExitKey = "ClearLevelsOnExit";
     private const string WarmModeKey = "WarmMode";
     private const string WarmthKey = "Warmth";
+    private const string QuickPanelModifiersKey = "QuickPanelModifiers";
+    private const string QuickPanelKeyKey = "QuickPanelKey";
+    private const string QuickPanelXKey = "QuickPanelX";
+    private const string QuickPanelYKey = "QuickPanelY";
 
     public static bool RememberLevels
     {
@@ -34,6 +41,51 @@ internal static class SettingsService
     {
         get => ReadDouble(SettingsPath, WarmthKey, 55);
         set => WriteDouble(SettingsPath, WarmthKey, value);
+    }
+
+    public static HotkeyGesture QuickPanelHotkey
+    {
+        get
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SettingsPath);
+            if (key?.GetValue(QuickPanelModifiersKey) is not int modifiers ||
+                key.GetValue(QuickPanelKeyKey) is not int virtualKey)
+            {
+                return HotkeyGesture.Default;
+            }
+
+            var gesture = new HotkeyGesture((HotkeyModifiers)(uint)modifiers, (VirtualKey)virtualKey);
+            return gesture.Modifiers != HotkeyModifiers.None && HotkeyGesture.IsSupportedKey(gesture.Key)
+                ? gesture
+                : HotkeyGesture.Default;
+        }
+        set
+        {
+            using RegistryKey key = Registry.CurrentUser.CreateSubKey(SettingsPath, writable: true);
+            key.SetValue(QuickPanelModifiersKey, (int)value.Modifiers, RegistryValueKind.DWord);
+            key.SetValue(QuickPanelKeyKey, (int)value.Key, RegistryValueKind.DWord);
+        }
+    }
+
+    public static bool TryGetQuickPanelPosition(out PointInt32 position)
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SettingsPath);
+        if (key?.GetValue(QuickPanelXKey) is int x &&
+            key.GetValue(QuickPanelYKey) is int y)
+        {
+            position = new PointInt32(x, y);
+            return true;
+        }
+
+        position = default;
+        return false;
+    }
+
+    public static void SaveQuickPanelPosition(PointInt32 position)
+    {
+        using RegistryKey key = Registry.CurrentUser.CreateSubKey(SettingsPath, writable: true);
+        key.SetValue(QuickPanelXKey, position.X, RegistryValueKind.DWord);
+        key.SetValue(QuickPanelYKey, position.Y, RegistryValueKind.DWord);
     }
 
     public static double GetDimLevel(string targetKey, double fallback = 35)

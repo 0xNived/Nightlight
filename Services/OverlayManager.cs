@@ -6,13 +6,28 @@ namespace Nightlight.Services;
 
 internal sealed partial class OverlayManager
 {
+    private const uint EventObjectDestroy = 0x8001;
+    private const uint EventObjectLocationChange = 0x800B;
+    private const uint WineventOutOfContext = 0x0000;
+    private const uint WineventSkipOwnProcess = 0x0002;
+    private const int ObjidWindow = 0;
+
     private static bool _overlayClassRegistered;
     private static nint _overlayBrush = GetStockObject(BlackBrush);
 
     private readonly Dictionary<string, Overlay> _displayOverlays = [];
     private readonly Dictionary<nint, Overlay> _windowOverlays = [];
+    private readonly WinEventProc _winEventProc;
+    private nint _winEventHook;
 
     public static OverlayManager Current { get; } = new();
+
+    public event Action<nint>? WindowOverlayClosed;
+
+    private OverlayManager()
+    {
+        _winEventProc = HandleWinEvent;
+    }
 
     public bool HasDisplayOverlays => _displayOverlays.Count > 0;
 
@@ -82,6 +97,13 @@ internal sealed partial class OverlayManager
         _windowOverlays[targetWindow] = new Overlay(overlay, level);
         ApplyLevel(overlay, level);
         PlaceOverlay(overlay, nint.Zero, bounds, true);
+        if (!EnsureWindowTracking())
+        {
+            _windowOverlays.Remove(targetWindow);
+            DestroyWindow(overlay);
+            return false;
+        }
+
         return true;
     }
 
@@ -91,6 +113,8 @@ internal sealed partial class OverlayManager
         {
             DestroyWindow(overlay.Handle);
         }
+
+        StopWindowTrackingIfIdle();
     }
 
     public void SetWindowLevel(nint targetWindow, double level)
@@ -140,6 +164,8 @@ internal sealed partial class OverlayManager
             _windowOverlays.Remove(targetWindow);
         }
 
+        StopWindowTrackingIfIdle();
+
         return closedWindows;
     }
 
@@ -152,6 +178,7 @@ internal sealed partial class OverlayManager
 
         _displayOverlays.Clear();
         _windowOverlays.Clear();
+        StopWindowTracking();
     }
 
     public void DisableAllWindows()
@@ -162,6 +189,78 @@ internal sealed partial class OverlayManager
         }
 
         _windowOverlays.Clear();
+        StopWindowTracking();
+    }
+
+    private bool EnsureWindowTracking()
+    {
+        if (_winEventHook != nint.Zero)
+        {
+            return true;
+        }
+
+        _winEventHook = SetWinEventHook(
+            EventObjectDestroy,
+            EventObjectLocationChange,
+            nint.Zero,
+            _winEventProc,
+            0,
+            0,
+            WineventOutOfContext | WineventSkipOwnProcess);
+        return _winEventHook != nint.Zero;
+    }
+
+    private void StopWindowTrackingIfIdle()
+    {
+        if (_windowOverlays.Count == 0)
+        {
+            StopWindowTracking();
+        }
+    }
+
+    private void StopWindowTracking()
+    {
+        if (_winEventHook == nint.Zero)
+        {
+            return;
+        }
+
+        UnhookWinEvent(_winEventHook);
+        _winEventHook = nint.Zero;
+    }
+
+    private void HandleWinEvent(
+        nint hook,
+        uint eventType,
+        nint window,
+        int objectId,
+        int childId,
+        uint eventThread,
+        uint eventTime)
+    {
+        if (objectId != ObjidWindow || childId != 0 ||
+            !_windowOverlays.TryGetValue(window, out Overlay? overlay))
+        {
+            return;
+        }
+
+        if (eventType == EventObjectDestroy || !IsWindow(window))
+        {
+            DestroyWindow(overlay.Handle);
+            _windowOverlays.Remove(window);
+            StopWindowTrackingIfIdle();
+            WindowOverlayClosed?.Invoke(window);
+            return;
+        }
+
+        if (!IsWindowVisible(window) || IsIconic(window) ||
+            !TryGetWindowBounds(window, out PixelRect bounds))
+        {
+            SetWindowPos(overlay.Handle, window, 0, 0, 0, 0, SwpNoActivate | SwpHideWindow);
+            return;
+        }
+
+        PlaceOverlay(overlay.Handle, nint.Zero, bounds, true);
     }
 
     private IEnumerable<Overlay> AllOverlays()
